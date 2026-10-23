@@ -30,6 +30,8 @@ public struct WebSocketUpgradeConfig: Sendable {
     public let maxAccumulatedFrameCount: Int
     public let maxAccumulatedFrameSize: Int
     public let maxFrameSize: Int
+    /// Called with the upgrade request's head; returning `false` refuses the upgrade. `nil` accepts every upgrade.
+    public let acceptUpgrade: (@Sendable (HTTPRequestHead) -> Bool)?
     
     public init(
         subprotocols: [String] = [],
@@ -37,7 +39,8 @@ public struct WebSocketUpgradeConfig: Sendable {
         minNonFinalFragmentSize: Int = 0,
         maxAccumulatedFrameCount: Int = Int.max,
         maxAccumulatedFrameSize: Int = Int.max,
-        maxFrameSize: Int = 1 << 14
+        maxFrameSize: Int = 1 << 14,
+        acceptUpgrade: (@Sendable (HTTPRequestHead) -> Bool)? = nil
     ) {
         self.subprotocols = subprotocols
         self.customHeaders = customHeaders
@@ -45,6 +48,7 @@ public struct WebSocketUpgradeConfig: Sendable {
         self.maxAccumulatedFrameCount = maxAccumulatedFrameCount
         self.maxAccumulatedFrameSize = maxAccumulatedFrameSize
         self.maxFrameSize = maxFrameSize
+        self.acceptUpgrade = acceptUpgrade
     }
 }
 
@@ -66,7 +70,10 @@ extension WebSocketUpgrader {
                 let upgrader = NIOTypedWebSocketServerUpgrader<NIOAsyncChannel<Inbound, Outbound>>(
                     maxFrameSize: configuration.maxFrameSize,
                     shouldUpgrade: { channel, head in
-                        channel.eventLoop.makeSucceededFuture(configuration.customHeaders)
+                        if let acceptUpgrade = configuration.acceptUpgrade, !acceptUpgrade(head) {
+                            return channel.eventLoop.makeSucceededFuture(nil)
+                        }
+                        return channel.eventLoop.makeSucceededFuture(configuration.customHeaders)
                     },
                     upgradePipelineHandler: { channel, handler in
                         channel.eventLoop.makeCompletedFuture {
