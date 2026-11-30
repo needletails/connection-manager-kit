@@ -19,7 +19,8 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get -y install libcurl4-openssl-dev
+          # Swift 6.4 toolchains need binutils-gold; without it `swiftly install` exits 1.
+          sudo apt-get -y install libcurl4-openssl-dev binutils-gold
 
       - name: Install Swift 6.4.0 with Swiftly
         run: |
