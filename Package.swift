@@ -18,14 +18,14 @@ let package = Package(
             targets: ["ConnectionManagerKit"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.12.0"),
-        .package(url: "https://github.com/apple/swift-nio.git", from: "2.103.0"),
-        .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.4"),
+        .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.13.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", from: "2.105.2"),
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.8"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", from: "1.28.0"),
-        .package(url: "https://github.com/apple/swift-nio-extras.git", .upToNextMinor(from: "1.26.0")),
-        .package(url: "https://github.com/needletails/needletail-logger.git", from: "3.2.1"),
-        .package(url: "https://github.com/apple/swift-metrics.git", from: "2.11.0"),
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0")
+        .package(url: "https://github.com/apple/swift-nio-extras.git", .upToNextMinor(from: "1.35.3")),
+        .package(url: "https://github.com/needletails/needletail-logger.git", from: "3.3.1"),
+        .package(url: "https://github.com/apple/swift-metrics.git", from: "2.13.1"),
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0")
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
