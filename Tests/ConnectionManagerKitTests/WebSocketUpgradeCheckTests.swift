@@ -67,7 +67,7 @@ struct WebSocketUpgradeCheckTests {
         return (listener, delegate, seenOrigins, port, task)
     }
 
-    @Test("A refused upgrade is never switched to WebSocket: the connection closes and no child channel appears")
+    @Test("A refused upgrade gets 403 and is never switched to WebSocket: the connection closes and no child channel appears")
     func refusedUpgrade() async throws {
         let server = try await startCheckedListener()
         let recorder = ResponseRecorder()
@@ -77,8 +77,26 @@ struct WebSocketUpgradeCheckTests {
         #expect(await completes(within: .seconds(5)) { try? await client.closeFuture.getAbandoningOnCancel() },
                 "the server must close a refused upgrade")
         #expect(!recorder.text.hasPrefix("HTTP/1.1 101"), "a refused upgrade must not switch protocols: \(recorder.text)")
+        #expect(recorder.text.hasPrefix("HTTP/1.1 403"), "a refused upgrade is forbidden, not a plain HTTP request: \(recorder.text)")
         #expect(server.seenOrigins.withLockedValue { $0 } == ["https://evil.example"])
         #expect(server.delegate.initializedIDs.isEmpty, "a refused upgrade must never surface as a child channel")
+
+        await stopListener(server.listener, task: server.task)
+    }
+
+    @Test("A plain HTTP request to a checked listener still gets 426 and never reaches the check")
+    func plainHTTPStillGets426() async throws {
+        let server = try await startCheckedListener()
+        let recorder = ResponseRecorder()
+        let client = try await connectRaw(host: "127.0.0.1", port: server.port, handlers: { [recorder] })
+        var request = ByteBuffer()
+        request.writeString("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+        try await client.writeAndFlush(request)
+
+        #expect(await completes(within: .seconds(5)) { try? await client.closeFuture.getAbandoningOnCancel() },
+                "the server must close a plain HTTP connection")
+        #expect(recorder.text.hasPrefix("HTTP/1.1 426"), "got: \(recorder.text)")
+        #expect(server.seenOrigins.withLockedValue { $0 }.isEmpty, "a request without an upgrade never reaches acceptUpgrade")
 
         await stopListener(server.listener, task: server.task)
     }

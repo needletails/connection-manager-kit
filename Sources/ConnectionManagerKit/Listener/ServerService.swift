@@ -30,7 +30,10 @@ public struct WebSocketUpgradeConfig: Sendable {
     public let maxAccumulatedFrameCount: Int
     public let maxAccumulatedFrameSize: Int
     public let maxFrameSize: Int
-    /// Called with the upgrade request's head; returning `false` refuses the upgrade. `nil` accepts every upgrade.
+    /// Called with the upgrade request's head; returning `false` refuses the upgrade: the client gets
+    /// `403 Forbidden` and the connection is closed. It runs on the connection's event loop for every
+    /// upgrade request, so keep it a quick, non-blocking check (an `Origin` allow-list, for example).
+    /// `nil` accepts every upgrade.
     public let acceptUpgrade: (@Sendable (HTTPRequestHead) -> Bool)?
     
     public init(
@@ -67,10 +70,14 @@ extension WebSocketUpgrader {
                 guard let configuration else {
                     throw ServerServiceErrors.websocketUpgradeFailed
                 }
+                // NIO sends a refused upgrade to the same not-upgrading handler as plain HTTP;
+                // this connection's flag tells the two apart there.
+                let refused = NIOLockedValueBox(false)
                 let upgrader = NIOTypedWebSocketServerUpgrader<NIOAsyncChannel<Inbound, Outbound>>(
                     maxFrameSize: configuration.maxFrameSize,
                     shouldUpgrade: { channel, head in
                         if let acceptUpgrade = configuration.acceptUpgrade, !acceptUpgrade(head) {
+                            refused.withLockedValue { $0 = true }
                             return channel.eventLoop.makeSucceededFuture(nil)
                         }
                         return channel.eventLoop.makeSucceededFuture(configuration.customHeaders)
@@ -98,18 +105,26 @@ extension WebSocketUpgrader {
                         // A plain HTTP request has no place on a WebSocket listener. The
                         // pipeline is still HTTP here, so wrapping it as a
                         // `NIOAsyncChannel<Inbound, Outbound>` would fatal-error on the
-                        // first read (`HTTPPart` is not `Inbound`). Answer 426 and close;
-                        // the accept loop treats the failed future as a rejected peer.
+                        // first read (`HTTPPart` is not `Inbound`). Answer 426 (403 for an
+                        // upgrade `acceptUpgrade` refused) and close; the accept loop treats
+                        // the failed future as a rejected peer.
+                        let wasRefused = refused.withLockedValue { $0 }
                         var headers = HTTPHeaders()
                         headers.add(name: "Connection", value: "close")
-                        headers.add(name: "Upgrade", value: "websocket")
+                        if !wasRefused {
+                            headers.add(name: "Upgrade", value: "websocket")
+                        }
                         headers.add(name: "Content-Length", value: "0")
-                        let head = HTTPResponseHead(version: .http1_1, status: .upgradeRequired, headers: headers)
+                        let head = HTTPResponseHead(
+                            version: .http1_1,
+                            status: wasRefused ? .forbidden : .upgradeRequired,
+                            headers: headers)
                         channel.write(HTTPServerResponsePart.head(head), promise: nil)
                         channel.writeAndFlush(HTTPServerResponsePart.end(nil)).whenComplete { _ in
                             channel.close(promise: nil)
                         }
-                        return channel.eventLoop.makeFailedFuture(ServerServiceErrors.nonWebSocketRequestRejected)
+                        return channel.eventLoop.makeFailedFuture(
+                            wasRefused ? ServerServiceErrors.websocketUpgradeRefused : ServerServiceErrors.nonWebSocketRequestRejected)
                     })
                 
                 var upgradeConfiguration = NIOUpgradableHTTPServerPipelineConfiguration<NIOAsyncChannel<Inbound, Outbound>>(upgradeConfiguration: serverUpgradeConfiguration)
@@ -128,6 +143,8 @@ enum ServerServiceErrors: Error {
     case tlsNotConfigured, websocketUpgradeFailed
     /// A client spoke plain HTTP to a WebSocket listener; it was answered with 426 and closed.
     case nonWebSocketRequestRejected
+    /// `WebSocketUpgradeConfig.acceptUpgrade` refused an upgrade; it was answered with 403 and closed.
+    case websocketUpgradeRefused
     /// A child was accepted while the listener was shutting down; it was closed unwrapped.
     case listenerClosed
 }
@@ -546,6 +563,10 @@ actor ServerService<Inbound: Sendable, Outbound: Sendable>: Service, WebSocketUp
         decrementActiveConnections()
         if case ServerServiceErrors.nonWebSocketRequestRejected = error {
             logger.log(level: .info, message: "Rejected plain HTTP request on WebSocket listener")
+            return
+        }
+        if case ServerServiceErrors.websocketUpgradeRefused = error {
+            logger.log(level: .info, message: "Refused WebSocket upgrade: acceptUpgrade returned false")
             return
         }
         guard !(error is CancellationError) else { return }
