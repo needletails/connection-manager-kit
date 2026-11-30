@@ -202,14 +202,15 @@ func startTCPListener<I: Sendable, O: Sendable>(
 func startWSListener(
     _ listener: ConnectionListener<WebSocketFrame, WebSocketFrame>,
     delegate: ConnectionDelegate?,
-    listenerDelegate: WSListenerDelegation
+    listenerDelegate: WSListenerDelegation,
+    websocketConfiguration: WebSocketUpgradeConfig = .init()
 ) async throws -> (port: Int, task: Task<Void, Error>) {
     let task = Task {
         let config = try await listener.resolveAddress(
             .init(group: MultiThreadedEventLoopGroup.singleton, host: "127.0.0.1", port: 0))
         try await listener.listen(
             address: config.address!,
-            websocketConfiguration: .init(),
+            websocketConfiguration: websocketConfiguration,
             configuration: config,
             delegate: delegate,
             listenerDelegate: listenerDelegate)
