@@ -15,7 +15,7 @@ A modern, cross-platform networking framework built on SwiftNIO for managing net
 - **Apple Platforms** - iOS 17.0+, macOS 14.0+, tvOS 17.0+, watchOS 10.0+
 - **Android Support** - Android compatibility with SwiftNIO (see Android section)
 - **Linux Support** - Linux compatibility with SwiftNIO
-- **Swift 6.3+** - Strict-concurrency-ready Swift package, validated on Swift 6.4
+- **Swift 6.4+** - Strict-concurrency-ready Swift package
 - **Async/Await** - Modern concurrency throughout
 
 ### 🔄 Connection Management
@@ -46,15 +46,15 @@ Add ConnectionManagerKit to your project using Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/needletails/connection-manager-kit.git", from: "2.5.0")
+    .package(url: "https://github.com/needletails/connection-manager-kit.git", from: "3.2.0")
 ]
 ```
 
 ### Requirements
 
 - iOS 17.0+ / macOS 14.0+ / tvOS 17.0+ / watchOS 10.0+ / Linux
-- Swift 6.3+ (CI builds and tests with Swift 6.4, warnings as errors)
-- An Xcode or standalone toolchain that supports Swift 6.3 or later
+- Swift 6.4+ (CI builds and tests with Swift 6.4, warnings as errors)
+- An Xcode or standalone toolchain that supports Swift 6.4 or later
 
 ## 🚀 Quick Start
 
