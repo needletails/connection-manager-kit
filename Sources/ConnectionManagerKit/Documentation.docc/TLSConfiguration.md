@@ -109,59 +109,6 @@ try await manager.connect(
 #endif
 ```
 
-### Certificate Pinning
-
-#### Apple Platforms
-
-```swift
-#if canImport(Network)
-let tlsOptions = NWProtocolTLS.Options()
-
-// Add certificate pinning
-let pinnedCertificates = [
-    // Add your pinned certificates here
-    // Example: loadCertificate(from: "pinned_cert.pem")
-]
-
-for certificate in pinnedCertificates {
-    sec_protocol_options_add_tls_ca(
-        tlsOptions.securityProtocolOptions,
-        certificate
-    )
-}
-
-// Disable default certificate validation
-sec_protocol_options_set_verify_block(
-    tlsOptions.securityProtocolOptions,
-    { _, _, completion in
-        // Custom verification logic
-        completion(true)
-    },
-    nil
-)
-
-let tlsConfig = TLSPreKeyedConfiguration(tlsOption: tlsOptions)
-#endif
-```
-
-#### Linux
-
-```swift
-#if !canImport(Network)
-var tlsConfig = TLSConfiguration.makeClientConfiguration()
-
-// Load pinned certificates
-let pinnedCertificates = try loadPinnedCertificates()
-tlsConfig?.trustRoots = .certificates(pinnedCertificates)
-
-// Custom verification callback
-tlsConfig?.certificateVerification = .custom { certs, hostname in
-    // Custom verification logic
-    return .certificateVerified
-}
-#endif
-```
-
 ## Server-Side TLS
 
 ### Basic TLS Server
@@ -311,15 +258,7 @@ let secureCipherSuites = [
 ]
 ```
 
-### 3. Implement Certificate Pinning
-
-```swift
-// Pin certificates for additional security
-let pinnedCertificates = loadPinnedCertificates()
-// Use pinned certificates in TLS configuration
-```
-
-### 4. Handle TLS Errors Gracefully
+### 3. Handle TLS Errors Gracefully
 
 ```swift
 class MyConnectionDelegate: ConnectionDelegate {
@@ -345,7 +284,7 @@ class MyConnectionDelegate: ConnectionDelegate {
 }
 ```
 
-### 5. Monitor TLS Connection State
+### 4. Monitor TLS Connection State
 
 ```swift
 func handleNetworkEvents(_ stream: AsyncStream<NetworkEventMonitor.NetworkEvent>, id: String) async {
@@ -412,7 +351,6 @@ tlsConfig?.certificateVerification = .custom { certs, hostname in
 
 ### Apple Platforms
 - Uses Network framework for TLS
-- Supports certificate pinning
 - Automatic certificate validation
 - Built-in security features
 

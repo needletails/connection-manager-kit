@@ -22,13 +22,13 @@ jobs:
           # Swift 6.4 toolchains need binutils-gold; without it `swiftly install` exits 1.
           sudo apt-get -y install libcurl4-openssl-dev binutils-gold
 
-      - name: Install Swift 6.4.0 with Swiftly
+      - name: Install Swift 6.4.3 with Swiftly
         run: |
           curl -O https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz
           tar zxf swiftly-$(uname -m).tar.gz
           ./swiftly init --skip-install --assume-yes --quiet-shell-followup
           source ~/.local/share/swiftly/env.sh
-          swiftly install --assume-yes --use 6.4.0
+          swiftly install --assume-yes --use 6.4.3
           echo "Looking for Swift in toolchains directory..."
           ls -la $HOME/.local/share/swiftly/toolchains/
           SWIFT_PATH=$(find $HOME/.local/share/swiftly/toolchains -type f \( -path '*/usr/bin/swift' -o -path '*/bin/swift' \) 2>/dev/null | head -1)
